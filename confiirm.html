@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Booking Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 40px;
+            background-color: #f4f4f4;
+        }
+
+        .booking-box {
+            background: white;
+            padding: 20px;
+            max-width: 400px;
+            margin: auto;
+            text-align: center;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .button {
+            background-color: #28a745;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .button:hover {
+            background-color: #218838;
+        }
+
+        .booked-message {
+            display: none;
+            font-size: 20px;
+            color: #28a745;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    
+
+    <div class="booking-box">
+        <h2>Complete Your Payment</h2>
+        <p>Click below to confirm your booking.</p>
+        <button class="button" onclick="confirmBooking()">Pay Now</button>
+
+        <div class="booked-message" id="confirmation">
+            ✅ Booking Confirmed! Thank you.
+        </div>
+    </div>
+
+    <script>
+        function confirmBooking() {
+            // Simulate successful payment and show confirmation
+            document.getElementById('confirmation').style.display = 'block';
+        }
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rapido Ride Payment</title>
+
+    <!-- Stripe.js -->
+    <script src="https://js.stripe.com/v3/"></script>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.9/minified/html5-qrcode.min.js"></script>
+
+    <!-- Inline CSS -->
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f3f4f6;
+            margin: 0;
+            padding: 0;
+        }
+
+        .heading {
+            text-align: center;
+            margin-top: 40px;
+            color: #1f2937;
+        }
+
+        .container {
+            max-width: 400px;
+            margin: 20px auto;
+            background-color: #ffffff;
+            padding: 24px;
+            border-radius: 8px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .form-row {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #374151;
+        }
+
+        #card-element {
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            background-color: #f9fafb;
+        }
+
+        #submit {
+            background-color: #fbbf24;
+            color: #1f2937;
+            border: none;
+            padding: 12px 16px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.3s ease;
+        }
+
+        #submit:hover {
+            background-color: #f59e0b;
+        }
+
+        #payment-message {
+            margin-top: 16px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        #reader {
+            width: 100%;
+            margin: 0 auto 10px auto;
+        }
+
+        #scan-result {
+            text-align: center;
+            font-weight: bold;
+            color: green;
+        }
+    </style>
+</head>
+
+<body>
+    <h2 class="heading">Rapido Ride Payment</h2>
+    <form action="confirm.html">
+
+        <!-- QR Code Scanner Section -->
+        <div class="container">
+            <h3>Scan QR Code</h3>
+            <div id="reader"></div>
+            <div id="scan-result">Waiting for scan...</div>
+        </div>
+
+        <!-- Stripe Payment Form -->
+        <div class="container">
+            <form id="payment-form">
+                <div class="form-row">
+                    <label for="card-element">Credit or debit card</label>
+                    <div id="card-element"></div>
+                </div>
+                <button id="submit">Pay</button>
+                <p id="payment-message"></p>
+            </form>
+        </div>
+
+        <!-- JavaScript -->
+        <script>
+            // Stripe Integration
+            const stripe = Stripe('pk_test_YourPublishableKeyHere'); // 🔁 Replace with your actual key
+
+            fetch("http://localhost:4242/create-payment-intent", { // 🔁 Replace with your backend
+                method: "POST",
+            })
+                .then(res => res.json())
+                .then(data => {
+                    const elements = stripe.elements();
+                    const card = elements.create("card");
+                    card.mount("#card-element");
+
+                    const form = document.getElementById("payment-form");
+                    form.addEventListener("submit", async (event) => {
+                        event.preventDefault();
+
+                        const { error, paymentIntent } = await stripe.confirmCardPayment(data.clientSecret, {
+                            payment_method: {
+                                card: card,
+                            },
+                        });
+
+                        const messageEl = document.getElementById("payment-message");
+                        if (error) {
+                            messageEl.textContent = error.message;
+                            messageEl.style.color = "red";
+                        } else if (paymentIntent.status === 'succeeded') {
+                            messageEl.textContent = "Payment successful! Ride confirmed 🚀";
+                            messageEl.style.color = "green";
+                        }
+                    });
+                });
+
+            // QR Code Scanner
+            function onScanSuccess(decodedText, decodedResult) {
+                document.getElementById("scan-result").innerText = Scanned: ${decodedText};
+                console.log("QR Code scanned: ", decodedText);
+            }
+
+            function onScanFailure(error) {
+                // Silent errors
+            }
+
+            const html5QrCode = new Html5Qrcode("reader");
+            Html5Qrcode.getCameras().then(devices => {
+                if (devices && devices.length) {
+                    const cameraId = devices[0].id;
+                    html5QrCode.start(
+                        cameraId,
+                        {
+                            fps: 10,
+                            qrbox: 250
+                        },
+                        onScanSuccess,
+                        onScanFailure
+                    );
+                } else {
+                    document.getElementById("scan-result").innerText = "No cameras found.";
+                }
+            }).catch(err => {
+                document.getElementById("scan-result").innerText = Camera error: ${err};
+            });
+        </script>
+    </form>
+</body>
+
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GPS Fare + Stripe</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://js.stripe.com/v3/"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+
+        select,
+        button {
+            padding: 10px;
+            margin: 5px 0;
+            font-size: 16px;
+        }
+
+        #output {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f1f1f1;
+            border: 1px solid #ccc;
+            max-width: 400px;
+        }
+
+        #map {
+            height: 400px;
+            width: 100%;
+            margin-top: 15px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>GPS Distance & Fare with Stripe</h2>
+    <form action="payment1.html">
+
+        <label for="destinationSelect">Choose Destination:</label>
+        <select id="destinationSelect">
+            <option value="40.7128,-74.0060">New York City</option>
+            <option value="34.0522,-118.2437">Los Angeles</option>
+            <option value="41.8781,-87.6298">Chicago</option>
+            <option value="51.5074,-0.1278">London</option>
+            <option value="28.6139,77.2090">Delhi</option>
+        </select>
+
+        <button id="calcBtn">Calculate Fare</button>
+        <button id="payBtn" disabled>Pay with Stripe</button>
+
+        <div id="output">
+            <p>Current Location: <span id="currentLocation">N/A</span></p>
+            <p>Destination: <span id="destinationLocation">N/A</span></p>
+            <p>Distance: <span id="distanceResult">0.00</span> km</p>
+            <p>Fare: ₹<span id="fareResult">0.00</span></p>
+        </div>
+
+        <div id="map"></div>
+
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script>
+            const calcBtn = document.getElementById('calcBtn');
+            const payBtn = document.getElementById('payBtn');
+            const destinationSelect = document.getElementById('destinationSelect');
+            const currentLocationSpan = document.getElementById('currentLocation');
+            const destinationLocationSpan = document.getElementById('destinationLocation');
+            const distanceResultSpan = document.getElementById('distanceResult');
+            const fareResultSpan = document.getElementById('fareResult');
+
+            let currentLat, currentLon, fare = 0;
+            let map, currentMarker, destinationMarker, routeLine;
+
+            function haversine(lat1, lon1, lat2, lon2) {
+                const R = 6371;
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLon = (lon2 - lon1) * Math.PI / 180;
+                const a =
+                    Math.sin(dLat / 2) ** 2 +
+                    Math.cos(lat1 * Math.PI / 180) *
+                    Math.cos(lat2 * Math.PI / 180) *
+                    Math.sin(dLon / 2) ** 2;
+                return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            }
+
+            function calculateFare(distance) {
+                if (distance <= 100) return distance * 100;
+                if (distance <= 500) return 100 * 100 + (distance - 100) * 50;
+                return 100 * 100 + 400 * 50 + (distance - 500) * 10;
+            }
+
+            function updateMap(lat, lon, destLat, destLon) {
+                if (!map) {
+                    map = L.map('map').setView([lat, lon], 5);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(map);
+                } else {
+                    map.setView([lat, lon], 5);
+                    if (currentMarker) currentMarker.remove();
+                    if (destinationMarker) destinationMarker.remove();
+                    if (routeLine) routeLine.remove();
+                }
+
+                currentMarker = L.marker([lat, lon]).addTo(map).bindPopup("You").openPopup();
+                destinationMarker = L.marker([destLat, destLon]).addTo(map).bindPopup("Destination");
+                routeLine = L.polyline([[lat, lon], [destLat, destLon]], { color: 'blue' }).addTo(map);
+            }
+
+            calcBtn.onclick = () => {
+                const [destLat, destLon] = destinationSelect.value.split(',').map(Number);
+                destinationLocationSpan.textContent = ${destLat.toFixed(4)}, ${destLon.toFixed(4)};
+
+                if (!navigator.geolocation) {
+                    alert("Geolocation not supported.");
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(position => {
+                    currentLat = position.coords.latitude;
+                    currentLon = position.coords.longitude;
+                    currentLocationSpan.textContent = ${currentLat.toFixed(4)}, ${currentLon.toFixed(4)};
+
+                    const distance = haversine(currentLat, currentLon, destLat, destLon);
+                    fare = calculateFare(distance);
+
+                    distanceResultSpan.textContent = distance.toFixed(2);
+                    fareResultSpan.textContent = fare.toFixed(2);
+                    updateMap(currentLat, currentLon, destLat, destLon);
+
+                    payBtn.disabled = false;
+                }, err => {
+                    alert("Error getting location: " + err.message);
+                });
+            };
+
+            payBtn.onclick = async () => {
+                const stripe = Stripe("YOUR_STRIPE_PUBLISHABLE_KEY"); // Replace with your key
+
+                // Send fare to your backend to create Stripe session
+                const response = await fetch("https://your-server.com/create-checkout-session", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ amount: Math.round(fare * 100) }) // amount in paise
+                });
+
+                const session = await response.json();
+                if (session.id) {
+                    stripe.redirectToCheckout({ sessionId: session.id });
+                } else {
+                    alert("Payment failed to initiate.");
+                }
+            };
+        </script>
+    </form>
+</body>
+
+</html>
